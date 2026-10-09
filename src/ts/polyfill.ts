@@ -47,3 +47,19 @@ globalThis.WritableStream = globalThis.WritableStream ?? WritableStream
 globalThis.ReadableStream = globalThis.ReadableStream ?? ReadableStream
 //@ts-expect-error ponyfill TransformStream type is incompatible with globalThis.TransformStream
 globalThis.TransformStream = globalThis.TransformStream ?? TransformStream   
+
+// crypto.randomUUID exists only in secure contexts (HTTPS / localhost); opening the dev
+// server by LAN IP (http://192.168.x.x) leaves it undefined while getRandomValues still works.
+if (typeof crypto !== 'undefined' && typeof crypto.randomUUID !== 'function' && typeof crypto.getRandomValues === 'function') {
+    Object.defineProperty(crypto, 'randomUUID', {
+        configurable: true,
+        writable: true,
+        value: () => {
+            const b = crypto.getRandomValues(new Uint8Array(16))
+            b[6] = (b[6] & 0x0f) | 0x40
+            b[8] = (b[8] & 0x3f) | 0x80
+            const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')
+            return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}` as `${string}-${string}-${string}-${string}-${string}`
+        },
+    })
+}
