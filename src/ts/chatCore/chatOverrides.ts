@@ -57,10 +57,13 @@ export function applyChatOverrides(chat: Chat | undefined): () => void {
         if (db.aiModel === 'openrouter') swap(() => db.openrouterRequestModel, (v) => { db.openrouterRequestModel = v }, o.model)
         else swap(() => db.aiModel, (v) => { db.aiModel = v }, o.model)
     }
-    if (o.reasoning && db.openrouterExtras) {
-        const x = db.openrouterExtras
-        swap(() => x.reasoningMode, (v) => { x.reasoningMode = v }, o.reasoning === 'off' ? 'off' : 'effort')
-        if (o.reasoning !== 'off') swap(() => x.reasoningEffort, (v) => { x.reasoningEffort = v }, o.reasoning)
+    if (o.reasoning) {
+        if (db.openrouterExtras) {
+            const x = db.openrouterExtras
+            swap(() => x.reasoningMode, (v) => { x.reasoningMode = v }, o.reasoning === 'off' ? 'off' : 'effort')
+            if (o.reasoning !== 'off') swap(() => x.reasoningEffort, (v) => { x.reasoningEffort = v }, o.reasoning)
+        }
+        swap(() => db.reasoningEffort, (v) => { db.reasoningEffort = v }, o.reasoning === 'high' ? 2 : 0)
     }
     return () => { for (const step of undo.reverse()) step() }
 }

@@ -49,7 +49,8 @@ export const LLMProvider = {
     DeepInfra: 13,
     Echo: 14,
     NanoGPT: 15,
-    Ollama: 16
+    Ollama: 16,
+    Grok: 17
 } as const;
 export type LLMProvider = (typeof LLMProvider)[keyof typeof LLMProvider];
 
@@ -77,7 +78,8 @@ export const LLMFormat = {
     NanoGPT: 20,
     NanoGPTResponses: 21,
     NanoGPTMessages: 22,
-    NanoGPTLegacy: 23
+    NanoGPTLegacy: 23,
+    Grok: 24
 } as const;
 export type LLMFormat = (typeof LLMFormat)[keyof typeof LLMFormat];
 
@@ -148,7 +150,8 @@ export const ProviderNames = new Map<LLMProvider, string>([
     [LLMProvider.DeepInfra, 'DeepInfra'],
     [LLMProvider.Echo, 'For Developer'],
     [LLMProvider.NanoGPT, 'NanoGPT'],
-    [LLMProvider.Ollama, 'Ollama']
+    [LLMProvider.Ollama, 'Ollama'],
+    [LLMProvider.Grok, 'Grok']
 ])
 
 export const OpenAIParameters:LLMParameter[] = ['temperature', 'top_p', 'frequency_penalty', 'presence_penalty']
@@ -158,3 +161,5 @@ export const GPT5NoneParameters:LLMParameter[] = [...GPT5BaseParameters, 'reason
 export const GPT5XHighParameters:LLMParameter[] = [...GPT5NoneParameters, 'reasoning_effort_xhigh']
 export const GPT5ProParameters:LLMParameter[] = [...GPT5BaseParameters, 'reasoning_effort_min_medium', 'reasoning_effort_xhigh']
 export const ClaudeParameters:LLMParameter[] = ['temperature', 'top_k', 'top_p']
+export const GrokParameters:LLMParameter[] = ['reasoning_effort']
+export const GrokXHighParameters:LLMParameter[] = ['reasoning_effort', 'reasoning_effort_xhigh']

@@ -22,7 +22,8 @@
     import { DBState } from 'src/ts/stores.svelte'
     import { tokenizerList } from 'src/ts/tokenizer'
     import KeyInput from './KeyInput.svelte'
-    import { CoinsIcon } from '@lucide/svelte'
+    import { CoinsIcon, CpuIcon } from '@lucide/svelte'
+    import { getGrokAgentStatus, getGrokModelMeta } from 'src/ts/model/grok'
     import { getOpenRouterKeyInfo, getOpenRouterMeta, supportsReasoning } from 'src/ts/model/openrouterMeta.svelte'
     import ModelRow from './ModelRow.svelte'
     import { keyFields } from './keys'
@@ -97,6 +98,7 @@
     const REGIONS = ['global', 'us-central1', 'us-west1'].map((v) => ({ value: v, label: v }))
 
     let orMeta = $derived(uses('openrouter') ? getOpenRouterMeta() : undefined)
+    let grokMeta = $derived(main.provider === LLMProvider.Grok ? getGrokModelMeta(DBState.db.aiModel) : undefined)
     const compact = (n: number) => (n >= 1_000_000 ? `${Math.round(n / 100_000) / 10}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n))
     let orChips = $derived(orMeta ? [
         ...(orMeta.contextLength ? [t.chipContext.replace('{}', compact(orMeta.contextLength))] : []),
@@ -105,6 +107,11 @@
         ...(orMeta.supported.includes('tools') ? [t.chipTools] : []),
         ...(orMeta.inputModalities.includes('image') ? [t.capImages] : []),
         ...(orMeta.supported.includes('structured_outputs') ? ['JSON'] : []),
+    ] : [])
+    let grokChips = $derived(grokMeta ? [
+        ...(grokMeta.contextWindow ? [t.chipContext.replace('{}', compact(grokMeta.contextWindow))] : []),
+        ...(grokMeta.supportsReasoningEffort ? [t.capThinking] : []),
+        ...(main.flags.includes(LLMFlags.hasImageInput) ? [t.capImages] : []),
     ] : [])
 
     let showStreaming = $derived(!ollamaCloud && hasFlag(LLMFlags.hasStreaming))
@@ -124,9 +131,27 @@
                     {#each orChips as chip (chip)}<span class="rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-(--mc-text2)" style="background: var(--mc-line);">{chip}</span>{/each}
                 </div>
             {/if}
+        {:else if grokChips.length}
+            <div class="flex flex-wrap gap-1.5 px-4 py-3">
+                {#each grokChips as chip (chip)}<span class="rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-(--mc-text2)" style="background: var(--mc-line);">{chip}</span>{/each}
+            </div>
         {/if}
         <ModelRow label={t.subModel} hint={t.subModelHint} bind:value={DBState.db.subModel} />
     </FormGroup>
+
+    {#if usesProvider(LLMProvider.Grok)}
+        {#await getGrokAgentStatus() then status}
+            {@const ready = status.available && status.authenticated}
+            <div class="flex items-center gap-3 rounded-[18px] px-4 py-3.5" style="background: var(--mc-group);">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style="background: {ready ? 'rgb(34 197 94 / 0.16)' : 'rgb(245 158 11 / 0.16)'}; color: {ready ? '#22c55e' : '#f59e0b'};"><CpuIcon size={22} /></span>
+                <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span class="text-[12px] text-(--mc-text2)">{t.grokAgent}{#if status.version} · v{status.version}{/if}{#if status.subscriptionTier} · {status.subscriptionTier}{/if}</span>
+                    <span class="truncate text-[14px] font-semibold">{ready ? (status.email || t.grokAgentReady) : (status.error || t.grokAgentMissing)}</span>
+                    <span class="text-[12px] text-(--mc-text2)">{t.grokAgentHint}</span>
+                </span>
+            </div>
+        {/await}
+    {/if}
 
     {#if keys.length > 0}
         <FormGroup label={t.apiKeys}>

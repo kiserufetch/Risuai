@@ -9,6 +9,7 @@
     import { capitalize } from 'src/ts/util'
     import { haptic } from 'src/ts/gui/haptics'
     import { longpress } from 'src/ts/gui/longtouch'
+    import { openAvatarLightbox } from 'src/ts/gui/avatarLightbox.svelte'
     import { getLLMCache } from 'src/ts/translator/translator'
     import type { Message } from 'src/ts/storage/database.svelte'
     import * as session from 'src/ts/chatCore/session.svelte'
@@ -157,7 +158,20 @@
     {#await avatarCss(speaker.image)}
         <span class="shrink-0 rounded-full" style="width:{size}px;height:{size}px;background:var(--mc-group);"></span>
     {:then css}
-        <span class="shrink-0 rounded-full bg-cover bg-center" style="{css || 'background:var(--mc-group);'}width:{size}px;height:{size}px;"></span>
+        {#if css && speaker.image}
+            <button
+                type="button"
+                class="shrink-0 rounded-full bg-cover bg-center border-0 p-0 active:scale-95 transition-transform"
+                style="{css}width:{size}px;height:{size}px;"
+                aria-label={language.mobileChat.viewPortrait}
+                onclick={(e) => {
+                    e.stopPropagation()
+                    openAvatarLightbox({ image: speaker.image, name: speaker.name })
+                }}
+            ></button>
+        {:else}
+            <span class="shrink-0 rounded-full bg-cover bg-center" style="background:var(--mc-group);width:{size}px;height:{size}px;"></span>
+        {/if}
     {/await}
 {/snippet}
 

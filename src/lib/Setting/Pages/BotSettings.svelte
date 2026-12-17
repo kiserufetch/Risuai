@@ -24,6 +24,7 @@
     import { getOpenRouterModels, toModelGridItem as orToGridItem } from "src/ts/model/openrouter";
     import { getNanoGPTModels, getNanoGPTSubscriptionModels, toModelGridItem as ngToGridItem } from "src/ts/model/nanogpt";
     import { getOllamaModels } from "src/ts/model/ollama";
+    import { getGrokAgentStatus } from "src/ts/model/grok";
     import ModelGrid from "src/lib/UI/ModelGrid.svelte";
     import NanoGPTDashboard from "src/lib/UI/NanoGPTDashboard.svelte";
     import NanoGPTProviderPicker from "src/lib/UI/NanoGPTProviderPicker.svelte";
@@ -132,6 +133,12 @@
         }
     });
 
+    $effect(() => {
+        if (modelInfo.provider === LLMProvider.Grok && DBState.db.reasoningEffort < 0) {
+            DBState.db.reasoningEffort = 2
+        }
+    });
+
     let usesOllamaLocal = $derived(DBState.db.aiModel === 'ollama-hosted' || DBState.db.subModel === 'ollama-hosted')
     let usesOllamaCloud = $derived(DBState.db.aiModel === 'ollama-cloud' || DBState.db.subModel === 'ollama-cloud')
 </script>
@@ -169,6 +176,22 @@
     <span class="text-textcolor mt-2">{language.submodel} <Help key="submodel"/></span>
     <ModelList bind:value={DBState.db.subModel}/>
 
+    {#if modelInfo.provider === LLMProvider.Grok || subModelInfo.provider === LLMProvider.Grok}
+        {#await getGrokAgentStatus() then grokStatus}
+            {@const ready = grokStatus.available && grokStatus.authenticated}
+            <div class="mt-2 mb-3 rounded-lg border border-darkborderc bg-darkbg p-3 text-sm text-textcolor">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-semibold">{language.mobileBot.grokAgent}{#if grokStatus.version} · v{grokStatus.version}{/if}{#if grokStatus.subscriptionTier} · {grokStatus.subscriptionTier}{/if}</span>
+                    <span class="rounded px-2 py-0.5 text-xs font-semibold" style="background: {ready ? 'rgb(34 197 94 / 0.16)' : 'rgb(245 158 11 / 0.16)'}; color: {ready ? '#22c55e' : '#f59e0b'};">
+                        {ready ? (grokStatus.email || 'Connected') : 'Not authenticated'}
+                    </span>
+                </div>
+                <p class="mt-1 text-xs text-textcolor2">
+                    {ready ? language.mobileBot.grokAgentHint : (grokStatus.error || language.mobileBot.grokAgentMissing)}
+                </p>
+            </div>
+        {/await}
+    {/if}
     {#if modelInfo.provider === LLMProvider.GoogleCloud || subModelInfo.provider === LLMProvider.GoogleCloud}
         <span class="text-textcolor">GoogleAI API Key</span>
         <TextInput marginBottom={true} size={"sm"} placeholder="..." hideText={DBState.db.hideApiKey} bind:value={DBState.db.google.accessToken}/>

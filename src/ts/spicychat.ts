@@ -264,6 +264,8 @@ import { changeChar } from './characters'
 import { checkCharOrder, fetchNative } from './globalApi.svelte'
 import { getDatabase, type character } from './storage/database.svelte'
 import { DBState } from './stores.svelte'
+import type { OpenAIChat } from './process/index.svelte'
+import type { requestDataResponse, StreamResponseChunk } from './process/request/request'
 
 type SpicyChatHostKey = keyof typeof SPICYCHAT_HOSTS
 
@@ -693,9 +695,253 @@ export function parseSpicyChatDetailToCard(detail: SpicyChatCharacterDetail): Ch
     }
 }
 
-/** Index of an already-imported SpicyChat character in `DBState.db.characters`, or -1. */
+// ----------------------------------------------------------------------------
+// AI Translation before import (Russian, via the AI model configured in settings)
+// ----------------------------------------------------------------------------
+
+export const SPICYCHAT_TRANSLATABLE_FIELDS = [
+    'name',
+    'title',
+    'persona',
+    'scenario',
+    'dialogue',
+    'greeting',
+] as const
+
+export type SpicyChatTranslatableField = (typeof SPICYCHAT_TRANSLATABLE_FIELDS)[number]
+
+export type SpicyChatTranslationRequester = (messages: OpenAIChat[], maxTokens: number) => Promise<requestDataResponse>
+
+const SPICYCHAT_TRANSLATE_SYSTEM_PROMPT = [
+    'You are an expert literary translator specializing in roleplay character cards.',
+    'Translate every provided field into natural, idiomatic Russian.',
+    'Rules:',
+    '- Preserve all template placeholders and macros verbatim (such as {{user}}, {{char}}, {{User}}, {{Char}}); never translate text inside {{...}}.',
+    '- Preserve Markdown formatting (*actions*, **bold**, quotes, lists, headings, HTML/XML tags, and paragraph/line breaks).',
+    '- Preserve the exact tone, style, personality, roleplay instructions, and any mature/NSFW/dark themes faithfully without censoring, softening, or adding commentary.',
+    '- Keep character names, grammatical gender, and pronouns consistent across all fields. For the "name" field, naturally transliterate proper names or translate descriptive titles into Russian so {{char}} reads naturally in Russian prose.',
+    '- Return ONLY the translated fields wrapped in exact <sc_field name="KEY">...</sc_field> tags matching the input keys. Output no extra notes, preambles, or Markdown code fences.',
+].join('\n')
+
+/** Removes `<Thoughts>...</Thoughts>` and `<think>...</think>` blocks emitted by reasoning models. */
+export function stripThinkingBlocks(text: string): string {
+    return text
+        .replace(/<Thoughts>[\s\S]*?<\/Thoughts>/gi, '')
+        .replace(/<think>[\s\S]*?<\/think>/gi, '')
+        .trim()
+}
+
+/** Collects non-empty translatable fields and builds the chat messages for the LLM. */
+export function buildSpicyChatTranslationMessages(
+    detail: SpicyChatCharacterDetail,
+    keys: readonly SpicyChatTranslatableField[] = SPICYCHAT_TRANSLATABLE_FIELDS,
+    contextNote?: string,
+): {
+    fields: Partial<Record<SpicyChatTranslatableField, string>>
+    messages: OpenAIChat[]
+} {
+    const fields: Partial<Record<SpicyChatTranslatableField, string>> = {}
+    const blocks: string[] = []
+    for (const key of keys) {
+        const value = detail[key]
+        if (typeof value === 'string' && value.trim() !== '') {
+            fields[key] = value
+            blocks.push(`<sc_field name="${key}">\n${value}\n</sc_field>`)
+        }
+    }
+    const userParts: string[] = []
+    if (contextNote) {
+        userParts.push(contextNote)
+    }
+    userParts.push(blocks.join('\n\n'))
+    const messages: OpenAIChat[] = [
+        { role: 'system', content: SPICYCHAT_TRANSLATE_SYSTEM_PROMPT },
+        { role: 'user', content: userParts.join('\n\n') },
+    ]
+    return { fields, messages }
+}
+
+/**
+ * Parses `<sc_field name="KEY">...</sc_field>` blocks from the model output,
+ * with a fallback to JSON object parsing in case a model responds with JSON.
+ */
+export function parseSpicyChatTranslationResponse(
+    raw: string,
+    expectedKeys: readonly SpicyChatTranslatableField[],
+): Partial<Record<SpicyChatTranslatableField, string>> {
+    const cleaned = stripThinkingBlocks(raw)
+    if (!cleaned) {
+        return {}
+    }
+    const allowed = new Set<string>(expectedKeys)
+    const result: Partial<Record<SpicyChatTranslatableField, string>> = {}
+
+    const tagRegex = /<sc_field\s+name=["']?([a-z_]+)["']?\s*>([\s\S]*?)<\/sc_field>/gi
+    let match: RegExpExecArray | null
+    while ((match = tagRegex.exec(cleaned)) !== null) {
+        const key = match[1].toLowerCase() as SpicyChatTranslatableField
+        const value = match[2].trim()
+        if (allowed.has(key) && value !== '') {
+            result[key] = value
+        }
+    }
+    if (Object.keys(result).length > 0) {
+        return result
+    }
+
+    // Fallback: JSON object (possibly fenced in ```json ... ```)
+    const unfenced = cleaned
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim()
+    const firstBrace = unfenced.indexOf('{')
+    const lastBrace = unfenced.lastIndexOf('}')
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+        try {
+            const parsed = JSON.parse(unfenced.slice(firstBrace, lastBrace + 1))
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                for (const key of expectedKeys) {
+                    const value = (parsed as Record<string, unknown>)[key]
+                    if (typeof value === 'string' && value.trim() !== '') {
+                        result[key] = value.trim()
+                    }
+                }
+            }
+        } catch {
+            // Not valid JSON; caller handles empty/incomplete parse.
+        }
+    }
+    return result
+}
+
+async function readStreamResponseText(stream: ReadableStream<StreamResponseChunk>): Promise<string> {
+    const reader = stream.getReader()
+    let latest = ''
+    try {
+        while (true) {
+            const { done, value } = await reader.read()
+            if (done) {
+                break
+            }
+            if (value && typeof value === 'object') {
+                const candidate = value['0'] ?? Object.values(value)[0]
+                if (typeof candidate === 'string') {
+                    latest = candidate
+                }
+            }
+        }
+    } finally {
+        reader.releaseLock()
+    }
+    return latest
+}
+
+async function defaultSpicyChatTranslationRequester(
+    messages: OpenAIChat[],
+    maxTokens: number,
+): Promise<requestDataResponse> {
+    const { requestChatData } = await import('./process/request/request')
+    return requestChatData({
+        formated: messages,
+        bias: {},
+        useStreaming: false,
+        noMultiGen: true,
+        maxTokens,
+        tools: [],
+    }, 'model')
+}
+
+interface ExtractedResponseText {
+    ok: boolean
+    text?: string
+    error?: string
+}
+
+async function extractResponseText(response: requestDataResponse): Promise<ExtractedResponseText> {
+    if (response.type === 'fail') {
+        return { ok: false, error: response.result || language.spicyChat.translateFailed }
+    }
+    if (response.type === 'streaming') {
+        return { ok: true, text: await readStreamResponseText(response.result) }
+    }
+    if (response.type === 'multiline') {
+        return { ok: true, text: response.result.map(([, content]) => content).join('\n') }
+    }
+    return { ok: true, text: response.result ?? '' }
+}
+
+export interface SpicyChatTranslationResult {
+    ok: boolean
+    detail?: SpicyChatCharacterDetail
+    error?: string
+}
+
+/**
+ * Translates all non-empty textual character fields (name, title, persona/description,
+ * scenario, dialogue/mes_example, greeting/first_mes) into Russian using the AI model
+ * currently selected in settings (`db.aiModel`).
+ */
+export async function translateSpicyChatDetailToRussian(
+    detail: SpicyChatCharacterDetail,
+    requester: SpicyChatTranslationRequester = defaultSpicyChatTranslationRequester,
+): Promise<SpicyChatTranslationResult> {
+    const { fields, messages } = buildSpicyChatTranslationMessages(detail)
+    const expectedKeys = Object.keys(fields) as SpicyChatTranslatableField[]
+    if (expectedKeys.length === 0) {
+        return { ok: true, detail }
+    }
+
+    const db = getDatabase()
+    const maxTokens = Math.max(db?.maxResponse || 0, 4096)
+
+    const firstResponse = await requester(messages, maxTokens)
+    const firstExtracted = await extractResponseText(firstResponse)
+    if (!firstExtracted.ok) {
+        return { ok: false, error: firstExtracted.error ?? language.spicyChat.translateFailed }
+    }
+
+    const collected = parseSpicyChatTranslationResponse(firstExtracted.text ?? '', expectedKeys)
+    const missingKeys = expectedKeys.filter((k) => !collected[k])
+
+    // If the model dropped a field or broke formatting, retry once for the missing fields only.
+    if (missingKeys.length > 0) {
+        const contextParts: string[] = [
+            'Translate ONLY the following remaining fields into Russian using exact <sc_field name="KEY">...</sc_field> tags for each key.',
+        ]
+        if (collected.name) {
+            contextParts.push(`Character name in Russian: ${collected.name}`)
+        }
+        const retry = buildSpicyChatTranslationMessages(detail, missingKeys, contextParts.join('\n'))
+        const retryResponse = await requester(retry.messages, maxTokens)
+        const retryExtracted = await extractResponseText(retryResponse)
+        if (!retryExtracted.ok) {
+            return { ok: false, error: retryExtracted.error ?? language.spicyChat.translateFailed }
+        }
+        Object.assign(collected, parseSpicyChatTranslationResponse(retryExtracted.text ?? '', missingKeys))
+    }
+
+    const stillMissing = expectedKeys.filter((k) => !collected[k])
+    if (stillMissing.length > 0) {
+        return { ok: false, error: language.spicyChat.translateParseFailed }
+    }
+
+    return {
+        ok: true,
+        detail: {
+            ...detail,
+            ...collected,
+        },
+    }
+}
+
+/** Index of an already-imported (non-trashed) SpicyChat character in `DBState.db.characters`, or -1. */
 export function findImportedSpicyChatCharacter(id: string): number {
-    return DBState.db.characters.findIndex((c) => c.type !== 'group' && (c as character).extentions?.spicychatImportId === id)
+    return DBState.db.characters.findIndex((c) => !c.trashTime && c.type !== 'group' && (c as character).extentions?.spicychatImportId === id)
+}
+
+export interface DownloadSpicyChatOptions {
+    translateToRussian?: boolean
+    detail?: SpicyChatCharacterDetail | null
 }
 
 /**
@@ -703,7 +949,7 @@ export function findImportedSpicyChatCharacter(id: string): number {
  * goes through `importCharacterCardSpec(..., 'normal')` — never 'hub', and
  * never `alertTOS()` which are Realm-specific).
  */
-export async function downloadSpicyChatCharacter(id: string) {
+export async function downloadSpicyChatCharacter(id: string, options: DownloadSpicyChatOptions = {}) {
     try {
         if (!id) {
             return
@@ -720,9 +966,27 @@ export async function downloadSpicyChatCharacter(id: string) {
             type: 'wait',
             msg: 'Downloading...',
         })
-        const detail = await getSpicyChatCharacter(id)
+        let detail = options.detail && options.detail.id === id
+            ? options.detail
+            : await getSpicyChatCharacter(id)
         if (!detail) {
             return // already alerted
+        }
+        if (options.translateToRussian) {
+            alertStore.set({
+                type: 'wait',
+                msg: language.spicyChat.translating,
+            })
+            const translated = await translateSpicyChatDetailToRussian(detail)
+            if (!translated.ok) {
+                alertError(`${language.spicyChat.translateFailed}: ${translated.error}`)
+                return
+            }
+            detail = translated.detail
+            alertStore.set({
+                type: 'wait',
+                msg: language.spicyChat.importing,
+            })
         }
         const card = parseSpicyChatDetailToCard(detail)
         const avatarBytes = await getSpicyChatAvatarBytes(detail.avatar_url)

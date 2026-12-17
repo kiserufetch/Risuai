@@ -33,9 +33,11 @@
         folderName ? language.mobileChats.inFolder.replace('{}', folderName) : '',
     ].filter(Boolean).join(' · '))
 
-    function run(action: () => unknown) {
+    function run(action: (targetIndex: number) => unknown) {
+        // Capture `index` before `onclose()` clears `actionsFor` in ChatsSheet.
+        const targetIndex = index
         onclose()
-        action()
+        action(targetIndex)
     }
 </script>
 
@@ -45,18 +47,18 @@
         <span class="text-[13px] text-(--mc-text2)">{subtitle}</span>
     </div>
     <SheetGroup>
-        <SheetRow label={language.mobileChats.rename} onclick={() => run(() => renameChat(index))}><PencilIcon size={19} /></SheetRow>
-        <SheetRow label={language.mobileChats.duplicate} onclick={() => run(() => duplicateChat(index))}><CopyIcon size={19} /></SheetRow>
+        <SheetRow label={language.mobileChats.rename} onclick={() => run((i) => renameChat(i))}><PencilIcon size={19} /></SheetRow>
+        <SheetRow label={language.mobileChats.duplicate} onclick={() => run((i) => duplicateChat(i))}><CopyIcon size={19} /></SheetRow>
         {#if (char?.chatFolders?.length ?? 0) > 0}
-            <SheetRow label={language.mobileDialogs.moveToFolder} trailing={folderName} onclick={() => run(() => moveChatToFolder(index))}><FolderIcon size={19} /></SheetRow>
+            <SheetRow label={language.mobileDialogs.moveToFolder} trailing={folderName} onclick={() => run((i) => moveChatToFolder(i))}><FolderIcon size={19} /></SheetRow>
         {/if}
-        <SheetRow label={persona ? language.mobileChats.unbindPersona : language.mobileChats.bindPersona} trailing={persona} onclick={() => run(() => toggleChatPersona(index))}><UserCheckIcon size={19} /></SheetRow>
+        <SheetRow label={persona ? language.mobileChats.unbindPersona : language.mobileChats.bindPersona} trailing={persona} onclick={() => run((i) => toggleChatPersona(i))}><UserCheckIcon size={19} /></SheetRow>
     </SheetGroup>
     <SheetGroup>
-        <SheetRow label={language.mobileChats.export} onclick={() => run(() => exportChat(index))}><DownloadIcon size={19} /></SheetRow>
-        <SheetRow label={language.mobileChats.room} onclick={() => run(() => openMultiuserRoom(index))}><WifiIcon size={19} /></SheetRow>
+        <SheetRow label={language.mobileChats.export} onclick={() => run((i) => exportChat(i))}><DownloadIcon size={19} /></SheetRow>
+        <SheetRow label={language.mobileChats.room} onclick={() => run((i) => openMultiuserRoom(i))}><WifiIcon size={19} /></SheetRow>
     </SheetGroup>
     <SheetGroup>
-        <SheetRow label={language.mobileChats.delete} danger onclick={() => run(() => deleteChat(index))}><Trash2Icon size={19} /></SheetRow>
+        <SheetRow label={language.mobileChats.delete} danger onclick={() => run((i) => deleteChat(i))}><Trash2Icon size={19} /></SheetRow>
     </SheetGroup>
 </Sheet>

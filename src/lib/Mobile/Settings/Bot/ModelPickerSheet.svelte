@@ -4,6 +4,7 @@
     import Sheet from 'src/lib/MobileChat/Sheet.svelte'
     import FormToggle from 'src/lib/MobileChat/Form/FormToggle.svelte'
     import { getHordeModels } from 'src/ts/horde/getModels'
+    import { getGrokAgentStatus } from 'src/ts/model/grok'
     import { getModelList } from 'src/ts/model/modellist'
     import type { LLMModel } from 'src/ts/model/types'
     import { DBState } from 'src/ts/stores.svelte'
@@ -35,6 +36,7 @@
 
     $effect(() => {
         if (!open) return
+        void getGrokAgentStatus()
         getHordeModels().then((models) => {
             horde = [{ id: 'horde:::auto', name: 'Auto Model', hint: '', recommended: false }, ...models.map((m) => ({
                 id: `horde:::${m.name}`, name: m.name.trim(), hint: `Performance ${m.performance.toFixed(1)}`, recommended: false,

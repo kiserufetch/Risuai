@@ -36,6 +36,8 @@
     import IrisModal from './lib/Others/IrisModal.svelte';
     import Legal from './lib/Others/Legal.svelte';
     import CustomSidebarConfig from './lib/Others/CustomSidebarConfig.svelte';
+    import AvatarLightbox from './lib/Others/AvatarLightbox.svelte';
+    import { avatarLightboxState } from './ts/gui/avatarLightbox.svelte';
     import { onMount } from 'svelte';
     import { trackKeyboard } from './ts/mobileKeyboard';
     import { RISU_APP_INTERNAL_DRAG_TYPE, RISU_SIDEBAR_DRAG_TYPE } from './ts/dragTypes';
@@ -299,5 +301,8 @@
     {/if}
     {#if customSideBarConfigDialogStore.open}
         <CustomSidebarConfig />
+    {/if}
+    {#if avatarLightboxState.open && avatarLightboxState.src}
+        <AvatarLightbox />
     {/if}
 </main>

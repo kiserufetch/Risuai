@@ -3,6 +3,7 @@
     import { language } from 'src/lang'
     import { ensureOverrides, getOverrides } from 'src/ts/chatCore/chatOverrides'
     import * as session from 'src/ts/chatCore/session.svelte'
+    import { getModelInfo, LLMProvider } from 'src/ts/model/modellist'
     import { getOpenRouterModels, toModelGridItem } from 'src/ts/model/openrouter'
     import { DBState } from 'src/ts/stores.svelte'
     import ModelGridPicker from '../Mobile/Settings/Bot/ModelGridPicker.svelte'
@@ -23,6 +24,7 @@
         if (open && chat) ensureOverrides(chat)
     })
     let openrouter = $derived(DBState.db.aiModel === 'openrouter')
+    let grok = $derived(getModelInfo(DBState.db.aiModel).provider === LLMProvider.Grok)
     let presetModel = $derived(openrouter ? DBState.db.openrouterRequestModel : DBState.db.aiModel)
 
     type Field = 'maxResponse' | 'temperature' | 'topP'
@@ -92,6 +94,9 @@
                     </div>
                 {/await}
             {:else}
+                {#if grok}
+                    <FormSegmented label={t.reasoning} value={o.reasoning === 'low' || o.reasoning === 'high' ? o.reasoning : ''} options={[{ value: '', label: t.preset }, { value: 'low', label: 'Low' }, { value: 'high', label: 'High' }]} onchange={(v) => { if (o) o.reasoning = v ? (v as 'low' | 'high') : undefined }} />
+                {/if}
                 <ModelRow label={t.model} bind:value={() => o?.model ?? presetModel, (v) => { if (o) o.model = v && v !== presetModel ? v : undefined }} />
             {/if}
         </div>

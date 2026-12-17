@@ -6,6 +6,7 @@
     import { MobileGUIStack, MobileSearch, selectedCharID, SettingsMenuIndex, MobileSideBar } from "src/ts/stores.svelte";
     import { getCharImage } from "src/ts/characters";
     import { createNewChat } from "src/ts/chatCore/newChat";
+    import { openAvatarLightbox } from "src/ts/gui/avatarLightbox.svelte";
 
     // Comfortable ~44px touch target for header nav actions (Apple HIG / WCAG AAA).
     const navButton = "flex items-center justify-center h-11 w-11 -mx-1 shrink-0 rounded-full text-textcolor hover:bg-selected active:bg-selected transition-colors"
@@ -30,26 +31,37 @@
         }}>
             <ArrowLeft />
         </button>
-        <!-- Character identity: avatar + name + current chat, tap opens character config -->
-        <button class="flex items-center gap-2.5 flex-1 min-w-0 rounded-lg px-1 py-1 -my-1 active:bg-selected transition-colors text-left" onclick={() => {
-            MobileSideBar.set(2)
-        }}>
+        <!-- Character identity: avatar opens fullscreen portrait, name opens character config -->
+        <div class="flex items-center gap-2.5 flex-1 min-w-0 px-1 py-1 -my-1">
             {#await getCharImage(currentChar?.image, 'css')}
                 <div class="h-9 w-9 min-w-9 rounded-full bg-selected"></div>
             {:then css}
-                {#if css}
-                    <div class="h-9 w-9 min-w-9 rounded-full shadow-sm" style={css}></div>
+                {#if css && currentChar?.image}
+                    <button
+                        type="button"
+                        class="h-9 w-9 min-w-9 rounded-full shadow-sm border-0 p-0 active:scale-95 transition-transform"
+                        style={css}
+                        aria-label={language.mobileChat.viewPortrait}
+                        onclick={() => openAvatarLightbox({ image: currentChar.image, name: currentChar.name })}
+                    ></button>
                 {:else}
-                    <div class="h-9 w-9 min-w-9 rounded-full bg-selected"></div>
+                    <button
+                        type="button"
+                        class="h-9 w-9 min-w-9 rounded-full bg-selected border-0 p-0"
+                        aria-label={currentChar?.name || 'Unnamed'}
+                        onclick={() => { MobileSideBar.set(2) }}
+                    ></button>
                 {/if}
             {/await}
-            <span class="flex flex-col min-w-0">
+            <button type="button" class="flex flex-col min-w-0 flex-1 rounded-lg text-left active:bg-selected transition-colors" onclick={() => {
+                MobileSideBar.set(2)
+            }}>
                 <span class="font-bold text-base leading-tight truncate">{currentChar?.name || 'Unnamed'}</span>
                 {#if currentChatName}
                     <span class="text-xs text-textcolor2 leading-tight truncate">{currentChatName}</span>
                 {/if}
-            </span>
-        </button>
+            </button>
+        </div>
         <div class="flex justify-end shrink-0">
             <button class={navButton} aria-label={language.newChat} onclick={createNewChat}>
                 <SquarePenIcon size={22} />

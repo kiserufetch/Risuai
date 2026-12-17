@@ -8,6 +8,7 @@
     import { PlusIcon, SmileIcon, TrashIcon, UserIcon, ActivityIcon, BookIcon, User, Braces, Volume2Icon, DownloadIcon, HardDriveUploadIcon, Share2Icon, ImageIcon, ImageOffIcon, ArrowUp, ArrowDown } from '@lucide/svelte'
     import Check from "../UI/GUI/CheckInput.svelte";
     import { addCharEmotion, addingEmotion, getCharImage, rmCharEmotion, selectCharImg, makeGroupImage, removeChar, changeCharImage } from "../../ts/characters";
+    import { openAvatarLightbox } from "src/ts/gui/avatarLightbox.svelte";
     import LoreBook from "./LoreBook/LoreBookSetting.svelte";
     import { alertNormal, alertTOS, showHypaV2Alert } from "../../ts/alert";
     import BarIcon from "./BarIcon.svelte";
@@ -395,6 +396,12 @@
                                 changeCharImage($selectedCharID, 0)
                             }
                             iconRemoveMode = false
+                        }
+                        else if(DBState.db.characters[$selectedCharID]?.image){
+                            openAvatarLightbox({
+                                image: DBState.db.characters[$selectedCharID].image,
+                                name: DBState.db.characters[$selectedCharID].name,
+                            })
                         }
                     }}>
                         {#await getCharImage(DBState.db.characters[$selectedCharID].image, (DBState.db.characters[$selectedCharID] as character).largePortrait ? 'lgcss' : 'css')}

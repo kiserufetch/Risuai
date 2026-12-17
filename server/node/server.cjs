@@ -22,6 +22,7 @@ const sslPath = path.join(process.cwd(), 'server/node/ssl/certificate');
 const hubURL = 'https://sv.risuai.xyz';
 const spicyChatURL = 'https://prod.nd-api.com'; 
 const openid = require('openid-client');
+const { handleGrokAgentRequest } = require('../grokAgent.cjs');
 
 let password = ''
 let knownPublicKeysHashes = []
@@ -1133,11 +1134,13 @@ app.get('/proxy', authenticatedRouteLimiter, reverseProxyFunc_get);
 app.get('/proxy2', authenticatedRouteLimiter, reverseProxyFunc_get);
 app.get('/hub-proxy/*', authenticatedRouteLimiter, hubProxyFunc);
 app.get('/spicychat-proxy/*', authenticatedRouteLimiter, spicyChatProxyFunc);
+app.get('/grok-agent/status', authenticatedRouteLimiter, (req, res) => { handleGrokAgentRequest(req, res); });
 
 app.post('/proxy', authenticatedRouteLimiter, reverseProxyFunc);
 app.post('/proxy2', authenticatedRouteLimiter, reverseProxyFunc);
 app.post('/hub-proxy/*', authenticatedRouteLimiter, hubProxyFunc);
 app.post('/spicychat-proxy/*', authenticatedRouteLimiter, spicyChatProxyFunc);
+app.post('/grok-agent/chat', authenticatedRouteLimiter, (req, res) => { handleGrokAgentRequest(req, res); });
 app.post('/proxy-stream-jobs', authenticatedRouteLimiter, async (req, res) => {
     if (!await checkProxyAuth(req, res)) {
         return;

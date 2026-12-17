@@ -4,6 +4,7 @@
     import { alertConfirm } from 'src/ts/alert'
     import { addCharEmotion, addingEmotion, changeCharImage, getCharImage, makeGroupImage, rmCharEmotion, selectCharImg } from 'src/ts/characters'
     import { getFileSrc } from 'src/ts/globalApi.svelte'
+    import { openAvatarLightbox } from 'src/ts/gui/avatarLightbox.svelte'
     import { longpress } from 'src/ts/gui/longtouch'
     import { updateInlayScreen } from 'src/ts/process/inlayScreen'
     import { saveImage, type character, type groupChat } from 'src/ts/storage/database.svelte'
@@ -197,7 +198,17 @@
         {:else if single}
             <div class="flex items-center gap-3.5">
                 {#await getCharImage(single.image ?? '', 'css') then css}
-                    <span class="shrink-0 rounded-2xl bg-cover bg-center" style="{css || 'background: var(--mc-group);'}width: 96px; height: {single.largePortrait ? 128 : 96}px;"></span>
+                    {#if css && single.image}
+                        <button
+                            type="button"
+                            class="shrink-0 rounded-2xl bg-cover bg-center border-0 p-0 active:scale-95 transition-transform"
+                            style="{css}width: 96px; height: {single.largePortrait ? 128 : 96}px;"
+                            aria-label={language.mobileChat.viewPortrait}
+                            onclick={() => openAvatarLightbox({ image: single.image, name: single.name })}
+                        ></button>
+                    {:else}
+                        <span class="shrink-0 rounded-2xl bg-cover bg-center" style="background: var(--mc-group);width: 96px; height: {single.largePortrait ? 128 : 96}px;"></span>
+                    {/if}
                 {/await}
                 <span class="flex flex-col gap-1"><span class="text-[17px] font-semibold">{language.mobileAppearance.mainAvatar}</span><span class="text-[13px] leading-[18px] text-(--mc-text2)">{language.mobileAppearance.mainAvatarHint}</span></span>
             </div>

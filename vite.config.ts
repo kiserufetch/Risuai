@@ -4,6 +4,26 @@ import wasm from "vite-plugin-wasm";
 import strip from '@rollup/plugin-strip';
 import tailwindcss from '@tailwindcss/vite'
 import { spawn, type ChildProcess } from "node:child_process";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const { handleGrokAgentRequest } = require("./server/grokAgent.cjs");
+
+function grokAgentPlugin(): Plugin {
+  return {
+    name: "grok-agent",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (req.url?.startsWith("/grok-agent/")) {
+          const handled = await handleGrokAgentRequest(req, res);
+          if (handled) return;
+        }
+        next();
+      });
+    },
+  };
+}
 
 // Starts an ngrok tunnel to the dev server and prints the public URL
 function ngrokTunnel(): Plugin {
@@ -69,7 +89,8 @@ export default defineConfig(({command, mode}) => {
       command === 'build' ? strip({
         include: '**/*.(mjs|js|svelte|ts)'
       }) : null,
-      ngrokTunnel()
+      ngrokTunnel(),
+      grokAgentPlugin()
     ],
 
     // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`

@@ -18,7 +18,10 @@ export function modelHint(model: LLMModel): string {
     const t = language.mobileBot
     const parts: string[] = []
     if (model.flags.includes(LLMFlags.hasImageInput)) parts.push(t.capImages)
-    if ([LLMFlags.claudeThinking, LLMFlags.claudeAdaptiveThinking, LLMFlags.geminiThinking, LLMFlags.deepSeekThinkingOutput].some((f) => model.flags.includes(f))) parts.push(t.capThinking)
+    if (
+        [LLMFlags.claudeThinking, LLMFlags.claudeAdaptiveThinking, LLMFlags.geminiThinking, LLMFlags.deepSeekThinkingOutput].some((f) => model.flags.includes(f)) ||
+        model.parameters.includes('reasoning_effort')
+    ) parts.push(t.capThinking)
     if (!model.flags.includes(LLMFlags.hasStreaming)) parts.push(t.capNoStreaming)
     return parts.join(' · ')
 }

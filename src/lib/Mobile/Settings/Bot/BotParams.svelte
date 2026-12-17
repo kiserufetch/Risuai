@@ -10,7 +10,8 @@
     import { chatFormatSettingsItems } from 'src/ts/setting/chatFormatSettingsData'
     import MobileSettingsList from '../MobileSettingsList.svelte'
     import BotOoba from './BotOoba.svelte'
-    import { getModelInfo, LLMFormat } from 'src/ts/model/modellist'
+    import { getModelInfo, LLMFormat, LLMProvider } from 'src/ts/model/modellist'
+    import { getGrokModelMeta } from 'src/ts/model/grok'
     import { resolveClaudeThinkingType } from 'src/ts/model/types'
     import { allBasicParameterItems } from 'src/ts/setting/botSettingsParamsData'
     import type { SettingContext, SettingItem } from 'src/ts/setting/types'
@@ -35,6 +36,12 @@
         if (resolved !== DBState.db.thinkingType) DBState.db.thinkingType = resolved
     })
 
+    $effect(() => {
+        if (modelInfo.provider === LLMProvider.Grok && DBState.db.reasoningEffort < 0) {
+            DBState.db.reasoningEffort = 2
+        }
+    })
+
     const byId = (ids: string[]) => ids.map((id) => allBasicParameterItems.find((item) => item.id === id)).filter((item): item is SettingItem => !!item)
     const REASONING = byId(['params.thinkingType', 'params.deepseekThinkingType', 'params.thinkingTokens', 'params.adaptiveThinkingEffort', 'params.deepseekReasoningEffort', 'params.reasoningEffort', 'params.verbosity'])
     const SAMPLING = byId(['params.temperature', 'params.topP', 'params.topK', 'params.minP', 'params.topA', 'params.repetitionPenalty', 'params.frequencyPenalty', 'params.presencePenalty'])
@@ -44,6 +51,8 @@
     // whether it reasons; thinking gets its own budget next to the answer.
     let openrouter = $derived(DBState.db.aiModel === 'openrouter')
     let orMeta = $derived(openrouter ? getOpenRouterMeta() : undefined)
+    let grokMeta = $derived(modelInfo.provider === LLMProvider.Grok ? getGrokModelMeta(DBState.db.aiModel) : undefined)
+    let modelContextLength = $derived(orMeta?.contextLength ?? grokMeta?.contextWindow)
     let orx = $derived(DBState.db.openrouterExtras)
     let canReason = $derived(openrouter && (!orMeta || supportsReasoning(orMeta)))
     let reserve = $derived(openrouter ? openRouterReasoningReserve() : 0)
@@ -59,7 +68,7 @@
     let total = $derived(Math.max(1, DBState.db.maxContext))
     let responseShare = $derived(Math.min(100, Math.max(0, (DBState.db.maxResponse / total) * 100)))
     let reserveShare = $derived(Math.min(100 - responseShare, Math.max(0, (reserve / total) * 100)))
-    let tooBig = $derived(!!orMeta?.contextLength && DBState.db.maxContext > orMeta.contextLength)
+    let tooBig = $derived(!!modelContextLength && DBState.db.maxContext > modelContextLength)
     const compact = (n: number) => (n >= 1_000_000 ? `${Math.round(n / 100_000) / 10}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n))
 
     let localFormat = $derived(DBState.db.aiModel === 'textgen_webui' || DBState.db.aiModel === 'mancer' || DBState.db.aiModel.startsWith('local_') || DBState.db.aiModel.startsWith('hf:::'))
@@ -114,7 +123,7 @@
 <div class="flex flex-col gap-4">
     <FormGroup>
         <div class="flex flex-col gap-2 px-4 py-3.5">
-            <span class="flex justify-between gap-2 text-[13px] text-(--mc-text2)"><span>{t.contextBudget}</span>{#if orMeta?.contextLength}<span>{t.modelContext.replace('{}', compact(orMeta.contextLength))}</span>{/if}</span>
+            <span class="flex justify-between gap-2 text-[13px] text-(--mc-text2)"><span>{t.contextBudget}</span>{#if modelContextLength}<span>{t.modelContext.replace('{}', compact(modelContextLength))}</span>{/if}</span>
             <span class="flex h-2.5 overflow-hidden rounded-full" style="background: var(--mc-line);" aria-hidden="true">
                 <span style="width: {100 - responseShare - reserveShare}%; background: var(--mc-accent);"></span>
                 {#if reserve}<span style="width: {reserveShare}%; background: #a855f7;"></span>{/if}
@@ -125,7 +134,7 @@
                 {#if reserve}<span><span style="color: #a855f7;">●</span> {t.budgetThinking} {reserve.toLocaleString()}</span>{/if}
                 <span><span style="color: #22c55e;">●</span> {t.budgetResponse} {DBState.db.maxResponse.toLocaleString()}</span>
             </span>
-            {#if tooBig}<span class="text-[12px]" style="color: #f59e0b;">{t.contextTooBig.replace('{}', compact(orMeta?.contextLength ?? 0))}</span>{/if}
+            {#if tooBig}<span class="text-[12px]" style="color: #f59e0b;">{t.contextTooBig.replace('{}', compact(modelContextLength ?? 0))}</span>{/if}
         </div>
         <FormStepper label={language.maxContextSize} hint={t.tokens} bind:value={DBState.db.maxContext} min={0} step={1000} />
         <FormStepper label={language.maxResponseSize} hint={openrouter ? t.answerOnly : t.tokens} bind:value={DBState.db.maxResponse} min={0} step={100} />

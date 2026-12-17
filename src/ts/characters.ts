@@ -824,7 +824,7 @@ export async function removeChar(identifier:string|number,name:string, type:'nor
     const index = typeof identifier === 'string'
         ? findCharacterIndexbyId(identifier)
         : identifier
-    if (index === -1 || index >= chars.length) {
+    if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= chars.length || !chars[index]) {
         return
     }
     if(type === 'normal'){

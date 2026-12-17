@@ -18,6 +18,7 @@ import { runTransformers } from "../transformers";
 import { runTrigger } from "../triggers";
 import { requestClaude } from './anthropic';
 import { requestGoogleCloudVertex } from './google';
+import { requestGrok } from './grok';
 import { requestOpenAI, requestOpenAILegacyInstruct, requestOpenAIResponseAPI } from "./openAI/requests";
 import { applyAdditionalParameters, applyParameters, getAdditionalParameters, type ModelModeExtended } from './shared';
 
@@ -525,6 +526,8 @@ export async function requestChatDataMain(arg:requestDataArgument, model:ModelMo
             return requestOpenAIResponseAPI(targ)
         case LLMFormat.Echo:
             return requestEcho(targ)
+        case LLMFormat.Grok:
+            return requestGrok(targ)
     }
 
     return {

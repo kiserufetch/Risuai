@@ -63,9 +63,9 @@
         return 0
     }
 
-    async function act(fn: () => unknown) {
+    async function act(targetIndex: number, fn: (i: number) => unknown) {
         actionsFor = null
-        await fn()
+        await fn(targetIndex)
     }
 </script>
 
@@ -114,14 +114,14 @@
         </div>
         <SheetGroup>
             {#if i !== DBState.db.selectedPersona}
-                <SheetRow label={t.makeActive} onclick={() => act(() => changeUserPersona(i))}><CheckIcon size={20} /></SheetRow>
+                <SheetRow label={t.makeActive} onclick={() => act(i, changeUserPersona)}><CheckIcon size={20} /></SheetRow>
             {/if}
-            <SheetRow label={t.edit} onclick={() => act(() => openPersona(i))}><PencilIcon size={20} /></SheetRow>
-            <SheetRow label={t.duplicate} onclick={() => act(() => duplicatePersona(i))}><CopyIcon size={20} /></SheetRow>
-            <SheetRow label={t.exportPng} onclick={() => act(() => exportPersona(i))}><Share2Icon size={20} /></SheetRow>
+            <SheetRow label={t.edit} onclick={() => act(i, openPersona)}><PencilIcon size={20} /></SheetRow>
+            <SheetRow label={t.duplicate} onclick={() => act(i, duplicatePersona)}><CopyIcon size={20} /></SheetRow>
+            <SheetRow label={t.exportPng} onclick={() => act(i, exportPersona)}><Share2Icon size={20} /></SheetRow>
         </SheetGroup>
         <SheetGroup>
-            <SheetRow label={language.mobileBot.remove} danger onclick={() => act(() => removePersona(i))}><Trash2Icon size={20} /></SheetRow>
+            <SheetRow label={language.mobileBot.remove} danger onclick={() => act(i, removePersona)}><Trash2Icon size={20} /></SheetRow>
         </SheetGroup>
     {/if}
 </Sheet>

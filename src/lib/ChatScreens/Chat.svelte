@@ -2,6 +2,7 @@
     import { ArrowLeft, ArrowLeftRightIcon, ArrowRight, BookmarkIcon, BotIcon, CopyIcon, PowerOff, GitBranch, HamburgerIcon, LanguagesIcon, MenuIcon, PencilIcon, RefreshCcwIcon, SplitIcon, TrashIcon, UserIcon, Volume2Icon, Scissors } from "@lucide/svelte"
     import { aiLawApplies, changeChatTo, foldChatToMessage, getFileSrc, createChatCopyName } from "src/ts/globalApi.svelte"
     import { ColorSchemeTypeStore } from "src/ts/gui/colorscheme"
+    import { openAvatarLightbox } from "src/ts/gui/avatarLightbox.svelte"
     import { longpress } from "src/ts/gui/longtouch"
     import { getModelInfo } from "src/ts/model/modellist"
     import { runLuaButtonTrigger } from 'src/ts/process/scriptings'
@@ -987,11 +988,39 @@
                 <div class="shadow-lg bg-textcolor2" style={options?.styleFix ??`height:${iconSizeRem}rem;width:${iconSizeRem}rem;min-width:${iconSizeRem}rem`}
                 class:rounded-md={!options?.rounded} class:rounded-full={options?.rounded}></div>
             {:then m}
-                {#if largePortrait && (!options?.rounded)}
-                    <div class="shadow-lg bg-textcolor2" style={m + (options?.styleFix ?? `height:${iconSizeRem / 0.75}rem;width:${iconSizeRem}rem;min-width:${iconSizeRem}rem`)}
+                {#if m}
+                    {#if largePortrait && (!options?.rounded)}
+                        <button
+                            type="button"
+                            class="shadow-lg bg-textcolor2 cursor-pointer border-0 p-0 transition-opacity hover:opacity-90"
+                            style={m + (options?.styleFix ?? `height:${iconSizeRem / 0.75}rem;width:${iconSizeRem}rem;min-width:${iconSizeRem}rem`)}
+                            class:rounded-md={!options?.rounded}
+                            class:rounded-full={options?.rounded}
+                            aria-label={language.mobileChat.viewPortrait}
+                            onclick={(e) => {
+                                e.stopPropagation()
+                                openAvatarLightbox({ css: m, name })
+                            }}
+                        ></button>
+                    {:else}
+                        <button
+                            type="button"
+                            class="shadow-lg bg-textcolor2 cursor-pointer border-0 p-0 transition-opacity hover:opacity-90"
+                            style={m + (options?.styleFix ?? `height:${iconSizeRem}rem;width:${iconSizeRem}rem;min-width:${iconSizeRem}rem`)}
+                            class:rounded-md={!options?.rounded}
+                            class:rounded-full={options?.rounded}
+                            aria-label={language.mobileChat.viewPortrait}
+                            onclick={(e) => {
+                                e.stopPropagation()
+                                openAvatarLightbox({ css: m, name })
+                            }}
+                        ></button>
+                    {/if}
+                {:else if largePortrait && (!options?.rounded)}
+                    <div class="shadow-lg bg-textcolor2" style={options?.styleFix ?? `height:${iconSizeRem / 0.75}rem;width:${iconSizeRem}rem;min-width:${iconSizeRem}rem`}
                     class:rounded-md={!options?.rounded} class:rounded-full={options?.rounded}></div>
                 {:else}
-                    <div class="shadow-lg bg-textcolor2" style={m + (options?.styleFix ?? `height:${iconSizeRem}rem;width:${iconSizeRem}rem;min-width:${iconSizeRem}rem`)}
+                    <div class="shadow-lg bg-textcolor2" style={options?.styleFix ?? `height:${iconSizeRem}rem;width:${iconSizeRem}rem;min-width:${iconSizeRem}rem`}
                     class:rounded-md={!options?.rounded} class:rounded-full={options?.rounded}></div>
                 {/if}
             {/await}

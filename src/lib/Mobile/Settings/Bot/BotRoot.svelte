@@ -1,7 +1,7 @@
 <script lang="ts">
     import { ChevronRightIcon, CpuIcon, KeyRoundIcon, LayersIcon, ScrollTextIcon, SlidersHorizontalIcon, WrenchIcon } from '@lucide/svelte'
     import { language } from 'src/lang'
-    import { getModelInfo, LLMFlags } from 'src/ts/model/modellist'
+    import { getModelInfo, LLMFlags, LLMProvider } from 'src/ts/model/modellist'
     import { DBState } from 'src/ts/stores.svelte'
     import { botPage, type BotPage } from './botPage.svelte'
     import { keyFields } from './keys'
@@ -78,6 +78,14 @@
             <KeyRoundIcon size={18} class="mt-px shrink-0" style="color: {ok ? '#22c55e' : '#f59e0b'};" />
             <span class="text-[13px] leading-[18px]">
                 {ok ? t.keysOk.replace('{}', providerName(main) || modelName(DBState.db.aiModel)) : t.keysMissing.replace('{}', missing.map((k) => k.label).join(', '))}
+                {main.flags.includes(LLMFlags.hasStreaming) ? (streaming ? t.streamingOn : t.streamingOff) : ''}
+            </span>
+        </button>
+    {:else if main.provider === LLMProvider.Grok}
+        <button type="button" class="flex gap-2.5 rounded-[14px] border px-3.5 py-3 text-left" style="background: rgb(34 197 94 / 0.08); border-color: rgb(34 197 94 / 0.25);" onclick={() => { botPage.current = 'model' }}>
+            <CpuIcon size={18} class="mt-px shrink-0" style="color: #22c55e;" />
+            <span class="text-[13px] leading-[18px]">
+                {t.grokAgentReady}
                 {main.flags.includes(LLMFlags.hasStreaming) ? (streaming ? t.streamingOn : t.streamingOff) : ''}
             </span>
         </button>

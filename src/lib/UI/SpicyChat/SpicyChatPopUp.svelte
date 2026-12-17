@@ -1,7 +1,8 @@
 <script lang="ts">
-    import { PaperclipIcon } from "@lucide/svelte";
+    import { LanguagesIcon, PaperclipIcon } from "@lucide/svelte";
     import { language } from "src/lang";
     import { alertNormal } from "src/ts/alert";
+    import { openAvatarLightbox } from "src/ts/gui/avatarLightbox.svelte";
     import {
         downloadSpicyChatCharacter,
         getSpicyChatCharacter,
@@ -93,7 +94,14 @@
                         <span class="text-4xl">?</span>
                     </div>
                 {:else}
-                    <img class="h-36 w-36 min-w-36 rounded-md object-top object-cover" alt={detail?.name ?? openedData.name} src={blobUrl}>
+                    <button
+                        type="button"
+                        class="h-36 w-36 min-w-36 shrink-0 cursor-pointer overflow-hidden rounded-md border-0 bg-transparent p-0 transition-opacity hover:opacity-90"
+                        aria-label={language.mobileChat.viewPortrait}
+                        onclick={() => openAvatarLightbox({ src: blobUrl, name: detail?.name ?? openedData.name })}
+                    >
+                        <img class="h-full w-full object-top object-cover" alt={detail?.name ?? openedData.name} src={blobUrl}>
+                    </button>
                 {/if}
                 <div class="flex flex-col min-w-0">
                     {#if detail?.title ?? openedData.title}
@@ -123,7 +131,7 @@
             </div>
         </div>
 
-        <div class="flex flex-row-reverse gap-2">
+        <div class="flex flex-row-reverse flex-wrap gap-2">
             <button class="text-textcolor2 hover:text-green-500" onclick={(async (e) => {
                 e.stopPropagation()
                 await navigator.clipboard.writeText(`https://spicychat.ai/chat/${charId}`)
@@ -131,9 +139,20 @@
             })}>
                 <PaperclipIcon />
             </button>
-            <button class="bg-selected hover:ring-3 grow p-2 font-bold rounded-md mr-2" onclick={() => {
-                downloadSpicyChatCharacter(charId)
+            <button class="bg-darkbutton hover:bg-selected hover:ring-3 grow p-2 font-bold rounded-md flex items-center justify-center gap-2" onclick={() => {
+                const id = charId
+                const loadedDetail = detail
                 openedData = null
+                downloadSpicyChatCharacter(id, { translateToRussian: true, detail: loadedDetail })
+            }}>
+                <LanguagesIcon size={18} />
+                {language.spicyChat.importWithTranslation}
+            </button>
+            <button class="bg-selected hover:ring-3 grow p-2 font-bold rounded-md" onclick={() => {
+                const id = charId
+                const loadedDetail = detail
+                openedData = null
+                downloadSpicyChatCharacter(id, { detail: loadedDetail })
             }}>
                 {language.spicyChat.import}
             </button>

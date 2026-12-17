@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { DownloadIcon, LinkIcon, XIcon } from '@lucide/svelte'
+    import { DownloadIcon, LanguagesIcon, LinkIcon, XIcon } from '@lucide/svelte'
     import { language } from 'src/lang'
     import { alertNormal } from 'src/ts/alert'
     import {
@@ -65,24 +65,25 @@
         alertNormal(language.clipboardSuccess)
     }
 
-    function importCharacter() {
+    function importCharacter(translateToRussian = false) {
         // Read before closing: closing unmounts the sheet and `card` becomes null.
         const id = charId
+        const loadedDetail = detail
         onclose()
-        downloadSpicyChatCharacter(id)
+        downloadSpicyChatCharacter(id, { translateToRussian, detail: loadedDetail })
     }
 </script>
 
 <Sheet open={true} label={name} {onclose} class="gap-4">
     <div class="relative -mx-3 -mt-2 h-[300px] shrink-0 overflow-hidden rounded-t-[24px]">
-        <SpicyCover url={detail?.avatar_url ?? card?.avatar_url} {name} class="h-full w-full" />
+        <SpicyCover url={detail?.avatar_url ?? card?.avatar_url} {name} class="h-full w-full" previewable />
         <button type="button" class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full" style="background: rgb(10 12 16 / 0.6); color: #ededf0;" aria-label={language.mobileCatalog.close} onclick={onclose}>
             <XIcon size={18} />
         </button>
         {#if detail?.is_nsfw ?? card?.is_nsfw}
-            <span class="absolute left-4 top-4 rounded-lg px-2 py-0.5 text-[11px] font-semibold text-white" style="background: var(--mc-danger);">NSFW</span>
+            <span class="pointer-events-none absolute left-4 top-4 rounded-lg px-2 py-0.5 text-[11px] font-semibold text-white" style="background: var(--mc-danger);">NSFW</span>
         {/if}
-        <span aria-hidden="true" class="absolute inset-x-0 bottom-0 h-24" style="background: linear-gradient(to bottom, transparent, var(--mc-surface));"></span>
+        <span aria-hidden="true" class="pointer-events-none absolute inset-x-0 bottom-0 h-24" style="background: linear-gradient(to bottom, transparent, var(--mc-surface));"></span>
     </div>
 
     <div class="-mt-8 relative flex flex-col gap-1 px-1">
@@ -132,13 +133,19 @@
         </div>
     {/each}
 
-    <div class="sticky bottom-0 -mx-3 flex gap-2.5 border-t px-4 pt-3" style="background: var(--mc-surface); border-color: var(--mc-line);">
-        <button type="button" class="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full border" style="border-color: var(--mc-line);" aria-label={language.mobileCatalog.copyLink} onclick={copyLink}>
-            <LinkIcon size={20} />
-        </button>
-        <button type="button" class="flex h-[50px] flex-1 items-center justify-center gap-2 rounded-full text-[16px] font-semibold" style="background: var(--mc-accent); color: var(--mc-on-accent);" disabled={!charId} onclick={importCharacter}>
-            <DownloadIcon size={20} />
-            {language.spicyChat.import}
+    <div class="sticky bottom-0 -mx-3 flex flex-col gap-2 border-t px-4 pt-3" style="background: var(--mc-surface); border-color: var(--mc-line);">
+        <div class="flex gap-2.5">
+            <button type="button" class="flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-full border" style="border-color: var(--mc-line);" aria-label={language.mobileCatalog.copyLink} onclick={copyLink}>
+                <LinkIcon size={20} />
+            </button>
+            <button type="button" class="flex h-[48px] flex-1 items-center justify-center gap-2 rounded-full text-[15px] font-semibold" style="background: var(--mc-accent); color: var(--mc-on-accent);" disabled={!charId} onclick={() => importCharacter(false)}>
+                <DownloadIcon size={19} />
+                {language.spicyChat.import}
+            </button>
+        </div>
+        <button type="button" class="flex h-[48px] w-full items-center justify-center gap-2 rounded-full border text-[15px] font-semibold" style="background: var(--mc-accent-soft); border-color: color-mix(in oklab, var(--mc-accent) 40%, var(--mc-line)); color: var(--mc-accent);" disabled={!charId} onclick={() => importCharacter(true)}>
+            <LanguagesIcon size={19} />
+            {language.spicyChat.importWithTranslation}
         </button>
     </div>
 </Sheet>

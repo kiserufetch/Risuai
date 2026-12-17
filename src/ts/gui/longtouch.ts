@@ -15,6 +15,11 @@ export function longpress(node: HTMLElement, callback: (e: MouseEvent | TouchEve
 	let touchStartY = 0;
 	let touchFired = false;
 	let touchPending = false;
+	// Follow-up touch events always go to the element the touch started on, even once it
+	// has left the document: a streaming reply re-renders its markup under the finger, and
+	// events on the detached element never bubble up to `node`. So they are heard there,
+	// on the start element of every finger still down.
+	const touchTargets = new Set<EventTarget>();
 
 	const isTextEntry = node.tagName === 'TEXTAREA' || node.tagName === 'INPUT';
 
@@ -41,6 +46,8 @@ export function longpress(node: HTMLElement, callback: (e: MouseEvent | TouchEve
 		touchStartY = touch.clientY;
 		touchFired = false;
 		touchPending = true;
+		if (e.touches.length === 1) unwatchTouch();
+		watchTouch(e.target ?? node);
 		window.clearTimeout(timeoutPtr);
 		timeoutPtr = window.setTimeout(() => {
 			touchFired = true;
@@ -60,6 +67,7 @@ export function longpress(node: HTMLElement, callback: (e: MouseEvent | TouchEve
 	function handleTouchEnd(e: TouchEvent) {
 		window.clearTimeout(timeoutPtr);
 		touchPending = false;
+		if (e.touches.length === 0) unwatchTouch();
 		if (touchFired) {
 			// Swallow the synthetic click that follows touchend, otherwise the
 			// element's regular click handler would fire on top of the long-press.
@@ -67,10 +75,26 @@ export function longpress(node: HTMLElement, callback: (e: MouseEvent | TouchEve
 			touchFired = false;
 		}
 	}
-	function handleTouchCancel() {
+	function handleTouchCancel(e: TouchEvent) {
 		window.clearTimeout(timeoutPtr);
 		touchPending = false;
 		touchFired = false;
+		if (e.touches.length === 0) unwatchTouch();
+	}
+	function watchTouch(target: EventTarget) {
+		if (touchTargets.has(target)) return;
+		touchTargets.add(target);
+		target.addEventListener('touchmove', handleTouchMove, { passive: true });
+		target.addEventListener('touchend', handleTouchEnd, { passive: false });
+		target.addEventListener('touchcancel', handleTouchCancel);
+	}
+	function unwatchTouch() {
+		for (const target of touchTargets) {
+			target.removeEventListener('touchmove', handleTouchMove);
+			target.removeEventListener('touchend', handleTouchEnd);
+			target.removeEventListener('touchcancel', handleTouchCancel);
+		}
+		touchTargets.clear();
 	}
 	function handleContextMenu(e: Event) {
 		// Android fires contextmenu on long-press; suppress it only while a touch
@@ -84,9 +108,6 @@ export function longpress(node: HTMLElement, callback: (e: MouseEvent | TouchEve
 	node.addEventListener('mouseup', handleMouseUp);
 	if (!isTextEntry) {
 		node.addEventListener('touchstart', handleTouchStart, { passive: true });
-		node.addEventListener('touchmove', handleTouchMove, { passive: true });
-		node.addEventListener('touchend', handleTouchEnd, { passive: false });
-		node.addEventListener('touchcancel', handleTouchCancel);
 		node.addEventListener('contextmenu', handleContextMenu);
 	}
 	return {
@@ -99,10 +120,8 @@ export function longpress(node: HTMLElement, callback: (e: MouseEvent | TouchEve
 			node.removeEventListener('mouseup', handleMouseUp);
 			if (!isTextEntry) {
 				node.removeEventListener('touchstart', handleTouchStart);
-				node.removeEventListener('touchmove', handleTouchMove);
-				node.removeEventListener('touchend', handleTouchEnd);
-				node.removeEventListener('touchcancel', handleTouchCancel);
 				node.removeEventListener('contextmenu', handleContextMenu);
+				unwatchTouch();
 			}
 		}
 	};

@@ -7,6 +7,7 @@
     import { language } from 'src/lang'
     import { alertConfirm } from 'src/ts/alert'
     import { getCharImage } from 'src/ts/characters'
+    import { openAvatarLightbox } from 'src/ts/gui/avatarLightbox.svelte'
     import { longpress } from 'src/ts/gui/longtouch'
     import { addGroupChar, rmCharFromGroup } from 'src/ts/process/group'
     import type { character, customscript, groupChat, loreBook } from 'src/ts/storage/database.svelte'
@@ -199,7 +200,17 @@
         {:else if page.kind === 'root'}
             <div class="flex flex-col items-center gap-2 pb-5 pt-1">
                 {#await getCharImage(char.image ?? '', 'css') then css}
-                    <span class="h-24 w-24 rounded-full bg-cover bg-center" style={css || 'background: var(--mc-group);'}></span>
+                    {#if css && char.image}
+                        <button
+                            type="button"
+                            class="h-24 w-24 rounded-full bg-cover bg-center border-0 p-0 active:scale-95 transition-transform"
+                            style={css}
+                            aria-label={language.mobileChat.viewPortrait}
+                            onclick={() => openAvatarLightbox({ image: char.image, name: char.name })}
+                        ></button>
+                    {:else}
+                        <span class="h-24 w-24 rounded-full bg-cover bg-center" style="background: var(--mc-group);"></span>
+                    {/if}
                 {/await}
                 <span class="max-w-full truncate text-[24px] font-bold tracking-tight">{char.name || 'Unnamed'}</span>
                 <span class="text-[14px] text-(--mc-text2)">{language.mobileDialogs.chatsCount.replace('{}', String(char.chats.length))}</span>
@@ -275,7 +286,17 @@
                             <li class="flex flex-col gap-2.5 px-3.5 py-3" use:longpress={() => removeMember(i)}>
                                 <div class="flex items-center gap-3">
                                     {#await getCharImage(found?.image ?? '', 'css') then css}
-                                        <span class="h-10 w-10 shrink-0 rounded-full bg-cover bg-center" style={css || 'background: var(--mc-surface);'}></span>
+                                        {#if css && found?.image}
+                                            <button
+                                                type="button"
+                                                class="h-10 w-10 shrink-0 rounded-full bg-cover bg-center border-0 p-0 active:scale-95 transition-transform"
+                                                style={css}
+                                                aria-label={language.mobileChat.viewPortrait}
+                                                onclick={() => openAvatarLightbox({ image: found.image, name: found.name })}
+                                            ></button>
+                                        {:else}
+                                            <span class="h-10 w-10 shrink-0 rounded-full bg-cover bg-center" style="background: var(--mc-surface);"></span>
+                                        {/if}
                                     {/await}
                                     <span class="min-w-0 flex-1 truncate text-[16px] font-semibold">{found?.name ?? member}</span>
                                     <button type="button" role="switch" aria-checked={group.characterActive[i]} aria-label="{language.mobileProfile.active}: {found?.name ?? ''}" class="relative h-[26px] w-[44px] shrink-0 rounded-full transition-colors" style="background: {group.characterActive[i] ? 'var(--mc-accent)' : 'var(--mc-line)'};" onclick={() => { group.characterActive[i] = !group.characterActive[i] }}>
